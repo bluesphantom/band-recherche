@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Band-Recherche · Brettmannhaus</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #6366f1;
+      --accent-hover: #4f46e5;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --header-bg: #0f172a;
+      --radius: 12px;
+      --shadow: 0 1px 3px rgba(0,0,0,.08), 0 4px 16px rgba(0,0,0,.06);
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    header {
+      background: var(--header-bg);
+      color: #fff;
+      padding: 20px 32px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    header .logo {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -.5px;
+    }
+    header .logo span { color: var(--accent); }
+    header .sub {
+      font-size: 13px;
+      color: #94a3b8;
+      margin-top: 2px;
+    }
+
+    main {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 32px 16px 64px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 28px;
+      margin-bottom: 20px;
+    }
+
+    h2 {
+      font-size: 17px;
+      font-weight: 600;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    h2 .icon { font-size: 20px; }
+
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    label .req { color: var(--danger); margin-left: 3px; }
+
+    input[type=text], input[type=url], input[type=number] {
+      width: 100%;
+      padding: 10px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      font-size: 15px;
+      color: var(--text);
+      background: #fff;
+      outline: none;
+      transition: border-color .15s;
+    }
+    input:focus { border-color: var(--accent); }
+    input.no-info { background: #fafafa; color: var(--muted); font-style: italic; }
+
+    .field-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 600px) { .field-grid { grid-template-columns: 1fr; } }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 11px 22px;
+      border: none;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .15s, transform .1s;
+    }
+    .btn:active { transform: scale(.98); }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-success:hover { background: #059669; }
+    .btn-ghost {
+      background: transparent;
+      color: var(--muted);
+      border: 1.5px solid var(--border);
+    }
+    .btn-ghost:hover { background: var(--bg); }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+
+    .btn-row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 24px;
+    }
+
+    /* ── Platform section ─────────────────── */
+    .platform {
+      display: grid;
+      grid-template-columns: 40px 1fr;
+      gap: 0 16px;
+      align-items: start;
+      padding: 18px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .platform:last-child { border-bottom: none; }
+    .platform-icon {
+      font-size: 26px;
+      line-height: 1;
+      padding-top: 4px;
+      text-align: center;
+    }
+    .platform-name {
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 12px;
+      color: var(--muted);
+    }
+    .platform-fields {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 500px) { .platform-fields { grid-template-columns: 1fr; } }
+
+    .field-wrap { position: relative; }
+    .found-badge {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 20px;
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    /* ── Qualitative 1-10 inputs ──────────── */
+    .qual-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 500px) { .qual-grid { grid-template-columns: 1fr; } }
+
+    .rating-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .rating-wrap input[type=number] {
+      width: 72px;
+      text-align: center;
+      font-weight: 700;
+    }
+    .rating-bar {
+      flex: 1;
+      height: 6px;
+      background: var(--border);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .rating-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 3px;
+      transition: width .3s;
+    }
+
+    /* ── Loading ──────────────────────────── */
+    #loading {
+      text-align: center;
+      padding: 48px 0;
+    }
+    .spinner {
+      width: 44px;
+      height: 44px;
+      border: 4px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+      margin: 0 auto 16px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .loading-platforms {
+      display: flex;
+      justify-content: center;
+      gap: 20px;
+      margin-top: 20px;
+    }
+    .loading-platform {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .loading-platform .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--border);
+    }
+    .loading-platform.active .dot {
+      background: var(--accent);
+      animation: pulse 1s ease-in-out infinite;
+    }
+    @keyframes pulse { 0%,100% { opacity:.4; } 50% { opacity:1; } }
+
+    /* ── Score preview ────────────────────── */
+    #score-preview {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding: 16px;
+      background: var(--bg);
+      border-radius: 8px;
+      margin-top: 0;
+    }
+    .score-item { font-size: 13px; color: var(--muted); }
+    .score-item strong { display: block; font-size: 20px; color: var(--text); }
+
+    .prognose {
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 15px;
+      text-align: center;
+      margin-top: 16px;
+    }
+    .prognose.yes { background: #dcfce7; color: #166534; }
+    .prognose.maybe { background: #fef3c7; color: #92400e; }
+    .prognose.no { background: #fee2e2; color: #991b1b; }
+    .prognose.empty { background: var(--bg); color: var(--muted); }
+
+    /* ── Handle links ─────────────────────── */
+    .handle-link {
+      font-size: 12px;
+      color: var(--accent);
+      text-decoration: none;
+    }
+    .handle-link:hover { text-decoration: underline; }
+
+    /* ── Sections visibility ──────────────── */
+    .hidden { display: none !important; }
+
+    /* ── Toast ────────────────────────────── */
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(60px);
+      background: #1e293b;
+      color: #fff;
+      padding: 12px 24px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 500;
+      transition: transform .3s;
+      z-index: 999;
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo">Brett<span>mann</span>haus</div>
+    <div class="sub">Band-Bewertungsmatrix · Recherche-Tool</div>
+  </div>
+</header>
+
+<main>
+
+  <!-- ── Search Form ───────────────────────────────── -->
+  <div class="card" id="form-card">
+    <h2><span class="icon">🔍</span> Act recherchieren</h2>
+    <div class="field-grid" style="margin-bottom:16px">
+      <div>
+        <label>Bandname / Act / Formation <span class="req">*</span></label>
+        <input type="text" id="inp-name" placeholder="z. B. Die Fantastischen Vier" autocomplete="off">
+      </div>
+      <div>
+        <label>Homepage oder URL <span style="font-weight:400;color:var(--muted)">(optional)</span></label>
+        <input type="url" id="inp-url" placeholder="https://…">
+      </div>
+    </div>
+    <button class="btn btn-primary" id="btn-search" onclick="startSearch()">
+      <span>🔎</span> Recherchieren
+    </button>
+  </div>
+
+  <!-- ── Loading ───────────────────────────────────── -->
+  <div class="card hidden" id="loading-card">
+    <div id="loading">
+      <div class="spinner"></div>
+      <p style="font-weight:600;font-size:16px">Recherchiere Social-Media-Daten …</p>
+      <p style="color:var(--muted);font-size:13px;margin-top:6px">Einen Moment Geduld, das dauert ca. 5–10 Sekunden.</p>
+      <div class="loading-platforms">
+        <div class="loading-platform active" id="lp-ig">
+          <span style="font-size:20px">📸</span>
+          <div class="dot"></div>
+          <span>Instagram</span>
+        </div>
+        <div class="loading-platform active" id="lp-tt">
+          <span style="font-size:20px">🎵</span>
+          <div class="dot"></div>
+          <span>TikTok</span>
+        </div>
+        <div class="loading-platform active" id="lp-fb">
+          <span style="font-size:20px">👥</span>
+          <div class="dot"></div>
+          <span>Facebook</span>
+        </div>
+        <div class="loading-platform active" id="lp-yt">
+          <span style="font-size:20px">▶️</span>
+          <div class="dot"></div>
+          <span>YouTube</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Results ───────────────────────────────────── -->
+  <div class="card hidden" id="results-card">
+    <h2><span class="icon">📊</span> Recherche-Ergebnisse <span id="result-name" style="color:var(--accent);font-weight:700"></span></h2>
+
+    <!-- Instagram -->
+    <div class="platform">
+      <div class="platform-icon">📸</div>
+      <div>
+        <div class="platform-name">INSTAGRAM
+          <a class="handle-link hidden" id="ig-link" href="#" target="_blank"></a>
+        </div>
+        <div class="platform-fields">
+          <div>
+            <label>Follower (Zahl)</label>
+            <div class="field-wrap">
+              <input type="text" id="r-ig-followers" oninput="updateScore()">
+              <span class="found-badge hidden" id="b-ig-followers">gefunden</span>
+            </div>
+          </div>
+          <div>
+            <label>Engagement (%)</label>
+            <div class="field-wrap">
+              <input type="text" id="r-ig-engagement" oninput="updateScore()">
+              <span class="found-badge hidden" id="b-ig-engagement">gefunden</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TikTok -->
+    <div class="platform">
+      <div class="platform-icon">🎵</div>
+      <div>
+        <div class="platform-name">TIKTOK
+          <a class="handle-link hidden" id="tt-link" href="#" target="_blank"></a>
+        </div>
+        <div class="platform-fields">
+          <div>
+            <label>Follower (Zahl)</label>
+            <div class="field-wrap">
+              <input type="text" id="r-tt-followers" oninput="updateScore()">
+              <span class="found-badge hidden" id="b-tt-followers">gefunden</span>
+            </div>
+          </div>
+          <div>
+            <label>Ø Views/Video</label>
+            <div class="field-wrap">
+              <input type="text" id="r-tt-views" oninput="updateScore()">
+              <span class="found-badge hidden" id="b-tt-views">gefunden</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Facebook -->
+    <div class="platform">
+      <div class="platform-icon">👥</div>
+      <div>
+        <div class="platform-name">FACEBOOK
+          <a class="handle-link hidden" id="fb-link" href="#" target="_blank"></a>
+        </div>
+        <div class="platform-fields">
+          <div>
+            <label>Follower (Zahl)</label>
+            <div class="field-wrap">
+              <input type="text" id="r-fb-followers" oninput="updateScore()">
+              <span class="found-badge hidden" id="b-fb-followers">gefunden</span>
+            </div>
+          </div>
+          <div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- YouTube -->
+    <div class="platform">
+      <div class="platform-icon">▶️</div>
+      <div>
+        <div class="platform-name">YOUTUBE
+          <a class="handle-link hidden" id="yt-link" href="#" target="_blank"></a>
+        </div>
+        <div class="platform-fields">
+          <div>
+            <label>Abonnenten (Zahl)</label>
+            <div class="field-wrap">
+              <input type="text" id="r-yt-subs" oninput="updateScore()">
+              <span class="found-badge hidden" id="b-yt-subs">gefunden</span>
+            </div>
+          </div>
+          <div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Manual ratings ────────────────────────────── -->
+  <div class="card hidden" id="qual-card">
+    <h2><span class="icon">🎤</span> Qualitative Bewertungen <span style="font-size:13px;font-weight:400;color:var(--muted)">(1–10, optional)</span></h2>
+    <div class="qual-grid">
+      <div>
+        <label>Auslastung bisheriger Auftritte</label>
+        <div class="rating-wrap">
+          <input type="number" id="q-auslastung" min="1" max="10" placeholder="–" oninput="ratingChanged(this,'fill-auslastung')">
+          <div class="rating-bar"><div class="rating-fill" id="fill-auslastung" style="width:0%"></div></div>
+        </div>
+      </div>
+      <div>
+        <label>Presse / Radio</label>
+        <div class="rating-wrap">
+          <input type="number" id="q-presse" min="1" max="10" placeholder="–" oninput="ratingChanged(this,'fill-presse')">
+          <div class="rating-bar"><div class="rating-fill" id="fill-presse" style="width:0%"></div></div>
+        </div>
+      </div>
+      <div>
+        <label>Veranstalterempfehlung</label>
+        <div class="rating-wrap">
+          <input type="number" id="q-veranstalter" min="1" max="10" placeholder="–" oninput="ratingChanged(this,'fill-veranstalter')">
+          <div class="rating-bar"><div class="rating-fill" id="fill-veranstalter" style="width:0%"></div></div>
+        </div>
+      </div>
+      <div>
+        <label>Eigene Erfahrung</label>
+        <div class="rating-wrap">
+          <input type="number" id="q-eigene" min="1" max="10" placeholder="–" oninput="ratingChanged(this,'fill-eigene')">
+          <div class="rating-bar"><div class="rating-fill" id="fill-eigene" style="width:0%"></div></div>
+        </div>
+      </div>
+    </div>
+    <div style="margin-top:16px">
+      <label>Notizen / Quelle</label>
+      <input type="text" id="q-notizen" placeholder="z. B. recherchiert am 30.05.2026, Agenturempfehlung …">
+    </div>
+  </div>
+
+  <!-- ── Score Preview ─────────────────────────────── -->
+  <div class="card hidden" id="score-card">
+    <h2><span class="icon">📈</span> Vorschau Bewertung</h2>
+    <div id="score-preview">
+      <div class="score-item"><strong id="sc-score">–</strong>Gew. Score (1–10)</div>
+      <div class="score-item"><strong id="sc-count">–</strong>Kriterien bewertet</div>
+    </div>
+    <div class="prognose empty" id="sc-prognose">Noch keine Daten</div>
+    <div class="btn-row">
+      <button class="btn btn-success" onclick="downloadExcel()">
+        <span>⬇️</span> Als Excel herunterladen
+      </button>
+      <button class="btn btn-ghost" onclick="resetForm()">
+        <span>🔄</span> Neuer Act
+      </button>
+    </div>
+  </div>
+
+</main>
+
+<div id="toast"></div>
+
+<script>
+// ── Gewichtungen aus der Bewertungsmatrix ──────────────────────────────────
+const WEIGHTS = { igF:3, igE:2, ttF:2, ttV:2, fbF:1, ytS:2, ausl:3, press:2, veranst:2, eigene:3 };
+
+// ── Skalen (gleich wie Excel-Formeln) ─────────────────────────────────────
+function score(val, thresholds) {
+  if (val === null || val === '' || isNaN(parseFloat(val))) return null;
+  const v = parseFloat(val);
+  for (let i = 0; i < thresholds.length; i++) {
+    if (v < thresholds[i]) return i + 1;
+  }
+  return 10;
+}
+const SCALES = {
+  igF:  [100,300,500,1000,2000,5000,10000,15000,30000],
+  igE:  [0.3,0.5,0.8,1,1.5,2,3,4,6],
+  ttF:  [200,500,1000,2000,5000,10000,20000,35000,50000],
+  ttV:  [100,300,500,1000,2000,5000,10000,20000,50000],
+  fbF:  [100,300,600,1000,2000,4000,6000,8000,10000],
+  ytS:  [50,150,300,600,1000,2500,5000,7500,10000],
+};
+
+function getValues() {
+  const n = (id) => { const v = document.getElementById(id)?.value?.trim(); return (v && !isNaN(+v)) ? +v : null; };
+  return {
+    igF:    n('r-ig-followers'),
+    igE:    n('r-ig-engagement'),
+    ttF:    n('r-tt-followers'),
+    ttV:    n('r-tt-views'),
+    fbF:    n('r-fb-followers'),
+    ytS:    n('r-yt-subs'),
+    ausl:   n('q-auslastung'),
+    press:  n('q-presse'),
+    veranst:n('q-veranstalter'),
+    eigene: n('q-eigene'),
+  };
+}
+
+function calcScore() {
+  const v = getValues();
+  const scores = {
+    igF:    score(v.igF,  SCALES.igF),
+    igE:    score(v.igE,  SCALES.igE),
+    ttF:    score(v.ttF,  SCALES.ttF),
+    ttV:    score(v.ttV,  SCALES.ttV),
+    fbF:    score(v.fbF,  SCALES.fbF),
+    ytS:    score(v.ytS,  SCALES.ytS),
+    ausl:   v.ausl,
+    press:  v.press,
+    veranst:v.veranst,
+    eigene: v.eigene,
+  };
+  const keys = Object.keys(WEIGHTS);
+  let wSum = 0, wCount = 0;
+  for (const k of keys) {
+    if (scores[k] !== null) {
+      wSum += scores[k] * WEIGHTS[k];
+      wCount += WEIGHTS[k];
+    }
+  }
+  const count = keys.filter(k => scores[k] !== null).length;
+  const weighted = wCount > 0 ? Math.round((wSum / wCount) * 100) / 100 : null;
+  return { weighted, count };
+}
+
+function updateScore() {
+  const { weighted, count } = calcScore();
+  document.getElementById('sc-score').textContent = weighted !== null ? weighted.toFixed(1) : '–';
+  document.getElementById('sc-count').textContent = count > 0 ? count + '/10' : '–';
+
+  const prog = document.getElementById('sc-prognose');
+  if (weighted === null) {
+    prog.className = 'prognose empty';
+    prog.textContent = 'Noch keine Daten';
+  } else if (weighted >= 7) {
+    prog.className = 'prognose yes';
+    prog.textContent = '✅  Ja – bringt wahrscheinlich 60+ Gäste';
+  } else if (weighted >= 5) {
+    prog.className = 'prognose maybe';
+    prog.textContent = '⚠️  Vielleicht – unklare Prognose';
+  } else {
+    prog.className = 'prognose no';
+    prog.textContent = '❌  Eher nicht – wahrscheinlich unter 60 Gäste';
+  }
+}
+
+function ratingChanged(input, fillId) {
+  const v = parseInt(input.value);
+  const pct = (v >= 1 && v <= 10) ? (v / 10 * 100) + '%' : '0%';
+  document.getElementById(fillId).style.width = pct;
+  updateScore();
+}
+
+// ── Search ─────────────────────────────────────────────────────────────────
+function setField(id, val, badgeId) {
+  const el = document.getElementById(id);
+  if (val !== null && val !== undefined) {
+    el.value = val;
+    el.classList.remove('no-info');
+    if (badgeId) document.getElementById(badgeId).classList.remove('hidden');
+  } else {
+    el.value = 'Keine Information';
+    el.classList.add('no-info');
+    if (badgeId) document.getElementById(badgeId).classList.add('hidden');
+  }
+}
+
+function setLink(id, url, label) {
+  const el = document.getElementById(id);
+  if (url) {
+    el.href = url;
+    el.textContent = '→ ' + label;
+    el.classList.remove('hidden');
+  } else {
+    el.classList.add('hidden');
+  }
+}
+
+async function startSearch() {
+  const name = document.getElementById('inp-name').value.trim();
+  if (!name) {
+    document.getElementById('inp-name').focus();
+    showToast('Bitte Bandname eingeben');
+    return;
+  }
+
+  const homepage = document.getElementById('inp-url').value.trim() || null;
+
+  // Show loading, hide others
+  ['form-card'].forEach(id => document.getElementById(id).classList.add('hidden'));
+  ['loading-card'].forEach(id => document.getElementById(id).classList.remove('hidden'));
+  ['results-card','qual-card','score-card'].forEach(id => document.getElementById(id).classList.add('hidden'));
+
+  try {
+    const res = await fetch('/.netlify/functions/research', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ bandName: name, homepage }),
+    });
+    const data = await res.json();
+
+    // Populate fields
+    const ig = data.instagram || {};
+    const tt = data.tiktok || {};
+    const fb = data.facebook || {};
+    const yt = data.youtube || {};
+
+    document.getElementById('result-name').textContent = '– ' + name;
+
+    setField('r-ig-followers', ig.followers ?? null, 'b-ig-followers');
+    setField('r-ig-engagement', ig.engagement ?? null, 'b-ig-engagement');
+    setLink('ig-link', ig.handle ? `https://instagram.com/${ig.handle}` : null, '@' + ig.handle);
+
+    setField('r-tt-followers', tt.followers ?? null, 'b-tt-followers');
+    setField('r-tt-views', tt.avgViews ?? null, 'b-tt-views');
+    setLink('tt-link', tt.handle ? `https://tiktok.com/@${tt.handle}` : null, '@' + tt.handle);
+
+    setField('r-fb-followers', fb.followers ?? null, 'b-fb-followers');
+    setLink('fb-link', fb.handle ? `https://facebook.com/${fb.handle}` : null, '/' + fb.handle);
+
+    setField('r-yt-subs', yt.subscribers ?? null, 'b-yt-subs');
+    setLink('yt-link', yt.channelUrl || null, 'Kanal');
+
+    updateScore();
+
+    // Show results sections
+    document.getElementById('loading-card').classList.add('hidden');
+    document.getElementById('form-card').classList.remove('hidden');
+    ['results-card','qual-card','score-card'].forEach(id => document.getElementById(id).classList.remove('hidden'));
+
+    const found = [ig.followers, ig.engagement, tt.followers, tt.avgViews, fb.followers, yt.subscribers]
+      .filter(v => v !== null && v !== undefined).length;
+    showToast(`Recherche abgeschlossen – ${found} von 6 Werte gefunden`);
+
+  } catch (err) {
+    document.getElementById('loading-card').classList.add('hidden');
+    document.getElementById('form-card').classList.remove('hidden');
+    showToast('Fehler bei der Recherche – bitte erneut versuchen');
+    console.error(err);
+  }
+}
+
+function resetForm() {
+  ['results-card','qual-card','score-card'].forEach(id => document.getElementById(id).classList.add('hidden'));
+  document.getElementById('inp-name').value = '';
+  document.getElementById('inp-url').value = '';
+  document.getElementById('inp-name').focus();
+  ['q-auslastung','q-presse','q-veranstalter','q-eigene','q-notizen'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+  ['fill-auslastung','fill-presse','fill-veranstalter','fill-eigene'].forEach(id => {
+    document.getElementById(id).style.width = '0%';
+  });
+}
+
+// ── Enter key on form ──────────────────────────────────────────────────────
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && document.activeElement.closest('#form-card')) startSearch();
+});
+
+// ── Toast ──────────────────────────────────────────────────────────────────
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// ── Excel generation ───────────────────────────────────────────────────────
+function numVal(id) {
+  const v = document.getElementById(id)?.value?.trim();
+  if (!v || v === 'Keine Information' || isNaN(+v)) return '';
+  return +v;
+}
+function strVal(id) {
+  const v = document.getElementById(id)?.value?.trim();
+  return (v && v !== 'Keine Information') ? v : '';
+}
+
+function makeIFScore(col, row, thresholds) {
+  let f = `IF('Rohdaten-Eingabe'!${col}${row}="","",`;
+  thresholds.forEach((limit, i) => {
+    f += `IF('Rohdaten-Eingabe'!${col}${row}<${limit},${i+1},`;
+  });
+  f += thresholds.length + 1;
+  f += ')'.repeat(thresholds.length + 1);
+  return f;
+}
+
+function buildWorkbook(bands) {
+  const wb = XLSX.utils.book_new();
+
+  // ── Sheet 1: Rohdaten-Eingabe ────────────────────────────────────────────
+  const s1 = XLSX.utils.aoa_to_sheet([
+    ['Rohdaten-Eingabe – Werte hier eintragen, Bewertung wird automatisch berechnet'],
+    ['','','🌐  Online-Präsenz – Rohdaten eingeben','','','','','','🎤  Live-Erfahrung','','🤝  Netzwerk & Empfehlung','','📊  Automatisch berechnet',''],
+    ['Nr','Act / Künstler','Instagram\nFollower (Zahl)','Instagram\nEngagement (%)','TikTok\nFollower (Zahl)','TikTok\nØ Views/Video','Facebook\nFollower (Zahl)','YouTube\nAbonnenten (Zahl)','Auslastung\n(1–10)','Presse / Radio\n(1–10)','Veranstalter-\nempf. (1–10)','Eigene\nErf. (1–10)','➜ Bewertungsmatrix\nwird auto. befüllt','Notizen / Quelle'],
+    ['Eingabe-Hinweise →','','Zahl (z.B. 4500)','Prozent (z.B. 2.5)','Zahl (z.B. 12000)','Zahl (z.B. 3500)','Zahl (z.B. 2800)','Zahl (z.B. 850)','Wert 1–10\n(siehe Skala)','Wert 1–10\n(siehe Skala)','Wert 1–10\n(siehe Skala)','Wert 1–10\n(siehe Skala)','Wird automatisch\nübertragen','Quelle & Datum\neintragen'],
+    ...bands.map((b, i) => [
+      i+1, b.name,
+      b.igF||'', b.igE||'', b.ttF||'', b.ttV||'', b.fbF||'', b.ytS||'',
+      b.ausl||'', b.press||'', b.veranst||'', b.eigene||'',
+      '→ Bewertungsmatrix', b.notizen||'',
+    ]),
+    ...(Array.from({length: Math.max(0, 15 - bands.length)}, (_, i) => [bands.length+i+1, '', '', '', '', '', '', '', '', '', '', '', '→ Bewertungsmatrix', ''])),
+  ]);
+  s1['!cols'] = [8,22,14,14,14,14,14,14,12,12,14,12,18,24].map(w => ({wch:w}));
+  XLSX.utils.book_append_sheet(wb, s1, 'Rohdaten-Eingabe');
+
+  // ── Sheet 2: Bewertungsmatrix ────────────────────────────────────────────
+  const ROWS = 5 + 14; // header rows 1–4, data rows 5–19
+  const s2rows = [
+    ['Act-Bewertungsmatrix – Bringt der Act mindestens 60 Gäste?'],
+    ['','','🌐  Online-Präsenz (Social Media)','','','','','','🎤  Live-Erfahrung','','🤝  Netzwerk & Empfehlung','','📊  Ergebnis','','',''],
+    ['Nr','Act / Künstler','Instagram\nFollower','Instagram\nEngagement','TikTok\nFollower','TikTok\nEngagement','Facebook\nFollower','YouTube\nAbonnenten','Auslastung\nbish. Auftritte','Presse /\nRadio','Veranstalter-\nempfehlung','Eigene\nErfahrung','Gew. Score\n(Ø 1–10)','Bewertete\nKriterien','Prognose','Notizen'],
+    ['Gewichtung (1=gering … 5=sehr wichtig)','',3,2,2,2,1,2,3,2,2,3,'← Gewichtung hier anpassen','',''],
+  ];
+  for (let r = 5; r < ROWS; r++) {
+    s2rows.push([
+      {f:`'Rohdaten-Eingabe'!A${r}`},
+      {f:`'Rohdaten-Eingabe'!B${r}`},
+      {f: makeIFScore('C',r,[100,300,500,1000,2000,5000,10000,15000,30000])},
+      {f: makeIFScore('D',r,[0.3,0.5,0.8,1,1.5,2,3,4,6])},
+      {f: makeIFScore('E',r,[200,500,1000,2000,5000,10000,20000,35000,50000])},
+      {f: makeIFScore('F',r,[100,300,500,1000,2000,5000,10000,20000,50000])},
+      {f: makeIFScore('G',r,[100,300,600,1000,2000,4000,6000,8000,10000])},
+      {f: makeIFScore('H',r,[50,150,300,600,1000,2500,5000,7500,10000])},
+      {f:`'Rohdaten-Eingabe'!I${r}`},
+      {f:`'Rohdaten-Eingabe'!J${r}`},
+      {f:`'Rohdaten-Eingabe'!K${r}`},
+      {f:`'Rohdaten-Eingabe'!L${r}`},
+      {f:`IFERROR(SUMPRODUCT((C${r}<>"")*1*C$4:L$4*C${r}:L${r})/SUMPRODUCT((C${r}<>"")*1*C$4:L$4),"")`},
+      {f:`COUNTIF(C${r}:L${r},"<>"&"")`},
+      {f:`IF(M${r}="","–",IF(M${r}>=7,"✅  Ja – wahrscheinlich",IF(M${r}>=5,"⚠️  Vielleicht","❌  Eher nicht")))`},
+      {f:`'Rohdaten-Eingabe'!N${r}`},
+    ]);
+  }
+  const s2 = XLSX.utils.aoa_to_sheet(s2rows);
+  s2['!cols'] = [8,22,12,12,12,12,12,12,12,10,14,12,12,12,20,24].map(w => ({wch:w}));
+  XLSX.utils.book_append_sheet(wb, s2, 'Bewertungsmatrix');
+
+  // ── Sheet 3: Bewertungsskalen ────────────────────────────────────────────
+  const scaleData = [
+    ['Bewertungsskalen – Referenztabelle für alle Kriterien'],
+    [],
+    ['Instagram Follower'],['Wert','Bedeutung'],['1','unter 100'],['2','100 – 300'],['3','300 – 500'],['4','500 – 1.000'],['5','1.000 – 2.000'],['6','2.000 – 5.000'],['7','5.000 – 10.000'],['8','10.000 – 15.000'],['9','15.000 – 30.000'],['10','über 30.000'],
+    [],
+    ['Instagram Engagement (%)'],['Wert','Bedeutung'],['1','unter 0,3 %'],['2','0,3 – 0,5 %'],['3','0,5 – 0,8 %'],['4','0,8 – 1,0 %'],['5','1,0 – 1,5 %'],['6','1,5 – 2,0 %'],['7','2,0 – 3,0 %'],['8','3,0 – 4,0 %'],['9','4,0 – 6,0 %'],['10','über 6,0 %'],
+    [],
+    ['TikTok Follower'],['Wert','Bedeutung'],['1','unter 200'],['2','200 – 500'],['3','500 – 1.000'],['4','1.000 – 2.000'],['5','2.000 – 5.000'],['6','5.000 – 10.000'],['7','10.000 – 20.000'],['8','20.000 – 35.000'],['9','35.000 – 50.000'],['10','über 50.000'],
+    [],
+    ['YouTube Abonnenten'],['Wert','Bedeutung'],['1','unter 50'],['2','50 – 150'],['3','150 – 300'],['4','300 – 600'],['5','600 – 1.000'],['6','1.000 – 2.500'],['7','2.500 – 5.000'],['8','5.000 – 7.500'],['9','7.500 – 10.000'],['10','über 10.000'],
+    [],
+    ['Auslastung / Presse / Empfehlung / Eigene Erfahrung'],['Wert','Beschreibung'],
+    ['1–2','Keine / kaum Erfahrung oder Präsenz'],['3–4','Gering'],['5–6','Mittel, solide Basis'],['7–8','Gut, regelmäßige Auftritte/Berichte'],['9–10','Sehr gut / herausragend'],
+  ];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(scaleData), 'Bewertungsskalen');
+
+  return wb;
+}
+
+function downloadExcel() {
+  const name = document.getElementById('result-name').textContent.replace('– ', '').trim() || 'Band';
+  const band = {
+    name,
+    igF: numVal('r-ig-followers'), igE: numVal('r-ig-engagement'),
+    ttF: numVal('r-tt-followers'), ttV: numVal('r-tt-views'),
+    fbF: numVal('r-fb-followers'), ytS: numVal('r-yt-subs'),
+    ausl: numVal('q-auslastung'), press: numVal('q-presse'),
+    veranst: numVal('q-veranstalter'), eigene: numVal('q-eigene'),
+    notizen: strVal('q-notizen'),
+  };
+  const wb = buildWorkbook([band]);
+  const fname = `Bands_Bewertungsmatrix_${name.replace(/[^A-Za-z0-9äöüÄÖÜß]/g,'_')}.xlsx`;
+  XLSX.writeFile(wb, fname);
+  showToast('Excel-Datei wird heruntergeladen …');
+}
+</script>
+</body>
+</html>
